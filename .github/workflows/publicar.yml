@@ -1,0 +1,24 @@
+# Quando publicar.py envia o ramo "publicar", cria a release da versão e apaga o ramo.
+name: Publicar versão
+on:
+  push:
+    branches: [publicar]
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir e publicar
+        run: |
+          cat Raiders.zip.* > Raiders.zip
+          test "$(sha256sum Raiders.zip | cut -d' ' -f1)" = "$(jq -r .sha256 versao.json)"
+          test "$(stat -c %s Raiders.zip)" = "$(jq -r .tamanho versao.json)"
+          v="$(jq -r .versao versao.json)"
+          jq -r '.novidades[] | "- " + .' versao.json > notas.md
+          gh release create "v$v" Raiders.zip versao.json --target main --title "Versão $v" --notes-file notas.md --latest
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/publicar"
